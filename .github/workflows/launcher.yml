@@ -59,9 +59,13 @@ jobs:
         run: |
           set -o pipefail
           python -c "import tkinter; print('tk', tkinter.TkVersion)"
-          python tools/check_launcher.py --quick 2>&1 | tee launcher-check.txt
+          # 先取退出码再打印摘要：脚本跑在 -e 下，直接让管道失败会跳到步骤结束，
+          # 「Launcher check: 644 tests … / Result: FAILED」这两行就看不到了。
+          rc=0
+          python tools/check_launcher.py --quick 2>&1 | tee launcher-check.txt || rc=$?
           echo "--- 摘要 ---"
           grep -E 'Launcher check:|Result:' launcher-check.txt || true
+          exit $rc
 
       # 失败时明细必须留下来：check_launcher.py 只打印每个失败的最后一行
       - name: 失败时导出日志
