@@ -1,0 +1,73 @@
+name: launcher-check
+
+# 启动器检查（644 项：完整性、13 语翻译、每页两种视图能开）。与 build.yml 完全并行：
+# 它不编译 C++、不需要 MSYS2、不需要子模块，所以在同一次 push 里两个 workflow 各跑各的，
+# 成功路径不增加任何墙钟时间，失败路径把「13 分钟后才知道」压到「3 分钟左右」。
+#
+# 为什么必须有这一层（2026-11-23）：.githooks/pre-commit 只是 per-clone 的本地配置
+# （git config core.hooksPath .githooks），这台机器上只有 cleanpush 设了，bb 连 .githooks 目录
+# 都没有。从 bb 改启动器提交，钩子闸门不存在；--no-verify、换机器同理。CI 是无条件的。
+# 钩子保留，它的价值是本地 130-160 s 的快速反馈，不是「拦得住」。
+
+on:
+  push:
+    branches:
+      - windows
+      - 'ci/**'
+      - 'feat/**'
+      - 'fix/**'
+    paths:
+      - 'launcher/**'
+      - 'tests/**'
+      - 'tools/check_launcher.py'
+  workflow_dispatch:
+
+# 同一分支连推多次时取消上一轮
+concurrency:
+  group: launcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # 与 build.yml 保持一致：检查会读源码文本，别让 CRLF 差异改变它看到的东西
+      - name: 关闭 CRLF 转换
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          # 检查只看 launcher/ 与 tests/，子模块（fsr-vulkan 等）不必取
+          submodules: false
+          fetch-depth: 1
+
+      # python.org 的 Windows 构建自带 tkinter；check_launcher.py --quick 只排除开窗口的
+      # 三个类（LiveTests / test_launcher_window / test_launcher_search_live），其余测试仍会
+      # 构造 Tk()，所以这里必须是原生 Windows Python，不能用 MSYS2 那个。
+      # 版本钉在 3.12：本机验证 --quick 全绿的就是它。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 启动器检查（无窗口那部分）
+        shell: bash
+        # GitHub 的 `shell: bash` 模板本身带 -eo pipefail，下面那行是冗余的；写出来是为了让人
+        # 一眼看出这步靠管道退出码判绿，将来谁改成默认的 pwsh（管道退出码取末条命令，闸门会
+        # 恒绿）时知道自己在动什么。
+        run: |
+          set -o pipefail
+          python -c "import tkinter; print('tk', tkinter.TkVersion)"
+          python tools/check_launcher.py --quick 2>&1 | tee launcher-check.txt
+          echo "--- 摘要 ---"
+          grep -E 'Launcher check:|Result:' launcher-check.txt || true
+
+      # 失败时明细必须留下来：check_launcher.py 只打印每个失败的最后一行
+      - name: 失败时导出日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-check
+          path: launcher-check.txt
+          if-no-files-found: ignore

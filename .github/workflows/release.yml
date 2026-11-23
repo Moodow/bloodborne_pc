@@ -64,12 +64,6 @@ jobs:
           [ -n "$have_rev" ] || { echo "launcher/bbport_fork.py 里读不到 FORK_REV" >&2; exit 1; }
           [ "$want_rev" = "$have_rev" ] || { echo "FORK_REV 与标签不符（改了源码忘了递增？）" >&2; exit 1; }
 
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: bbport-release-${{ hashFiles('gpu/CMakeLists.txt', 'gpu/bbnet/**', 'patches/**') }}
-          max-size: 2G
-
       - uses: msys2/setup-msys2@v2
         with:
           msystem: CLANG64

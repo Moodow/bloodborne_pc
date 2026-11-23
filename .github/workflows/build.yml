@@ -18,9 +18,15 @@ on:
       - 'feat/**'
       - 'fix/**'
     # 纯文档改动不必占用一次完整构建
+    # 启动器与它的检查也归 launcher.yml：build.sh 不编启动器（那是 release 时 package.sh
+    # 用 PyInstaller 冻结的），只改启动器却跑 13 分钟编译是纯浪费。paths-ignore 的语义是
+    # 「本次 push 改到的文件全都命中才跳过」，所以启动器 + .cpp 混合的 push 照样会编。
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'launcher/**'
+      - 'tools/check_launcher.py'
+      - 'tests/test_launcher*.py'
   workflow_dispatch:
 
 # 同一分支连推多次时取消上一轮，避免排队跑没人看的结果
