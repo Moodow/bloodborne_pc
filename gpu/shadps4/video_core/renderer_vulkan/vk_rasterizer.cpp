@@ -69,6 +69,9 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     scene_targets = std::make_unique<SceneTargets>(instance, scheduler, runtime, texture_cache);
     // Object motion first: it fixes the buffer addresses the motion shader variants embed.
     object_motion = std::make_unique<ObjectMotion>(instance, scheduler);
+    // bbport: the cached motion pipelines need the motion buffers' addresses (given when they
+    // are made), so they are preloaded only now.
+    pipeline_cache.WarmUpMotion();
     camera_motion = std::make_unique<CameraMotion>(instance, scheduler, texture_cache, runtime);
     camera_motion->SetObjectMotion(object_motion.get());
     upscaler = std::make_unique<TemporalUpscaler>(instance, scheduler, texture_cache, runtime,
@@ -79,6 +82,7 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
     memory->SetRasterizer(this);
 
     GpuProfiler::Init(instance, scheduler);
+    indirect_guard = std::make_unique<IndirectGuard::Checker>(instance);
     if (DrawPipeWanted()) {
         constant_ring = std::make_unique<ConstantRing>(instance, scheduler);
         draw_pipe = std::make_unique<DrawPipe>(&RunDrawPacket, this);
@@ -1428,13 +1432,31 @@ void Rasterizer::DispatchIndirectRecord(const ComputePipeline* pipeline, VAddr a
     }
 
     scheduler.EndRendering();
+
+    // bbport: the group counts go through the check first (vk_indirect_guard.h): counts the game's
+    // shaders left as nonsense (billions of groups) hung the GPU until Windows reset it. Recorded
+    // before the dispatch's own bindings, which the check's pipeline layout would disturb.
+    const u64 hash = pipeline->GetStage(Shader::SwStage::Compute).pgm_hash;
+    vk::Buffer args = buffer->Handle();
+    u64 args_offset = base;
+    if (indirect_guard->Enabled() && size >= 3 * sizeof(u32) && (base & 3) == 0 &&
+        !BbToggle::Disabled(BbToggle::IndirectDispatchCheck)) {
+        indirect_guard->Poll();
+        std::array<vk::DescriptorBufferInfo, 3> check_buffers;
+        IndirectGuard::Push check_push;
+        const auto checked = indirect_guard->Prepare(args, base, hash, address + offset,
+                                                     check_buffers, check_push);
+        scheduler.Record([&objects = indirect_guard->GetObjects(), check_buffers,
+                          check_push](vk::CommandBuffer cmdbuf) {
+            IndirectGuard::Record(cmdbuf, objects, check_buffers, check_push);
+        });
+        args = checked.buffer;
+        args_offset = checked.offset;
+    }
     pipeline->BindResources(set_writes, push_data);
 
     const vk::Pipeline handle = pipeline->Handle();
-    const vk::Buffer args = buffer->Handle();
-    const u64 args_offset = base;
-    const u32 checkpoint = Checkpoints::Note("dispatch indirect cs",
-                                       pipeline->GetStage(Shader::SwStage::Compute).pgm_hash);
+    const u32 checkpoint = Checkpoints::Note("dispatch indirect cs", hash);
     scheduler.Record([=](vk::CommandBuffer cmdbuf) {
         cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, handle);
         Checkpoints::Start(cmdbuf, checkpoint);
@@ -2006,6 +2028,8 @@ void Rasterizer::ResetBindings(bool is_compute) {
     bound_images.clear();
     bound_buffers.clear();
     needs_barrier = false;
+    // bbport: the draw or dispatch is recorded: its writes belong to the current submission.
+    buffer_cache.CloseGpuWrites();
 }
 
 bool Rasterizer::IsComputeMetaClear(const Pipeline* pipeline) {
@@ -3200,6 +3224,7 @@ void Rasterizer::FillBuffer(VAddr address, u32 num_bytes, u32 value, bool is_gds
         return buffer_cache.ObtainBuffer(address, num_bytes, true);
     }();
     runtime.FillBuffer(buffer, offset, num_bytes, value);
+    buffer_cache.CloseGpuWrites();
 }
 
 void Rasterizer::CopyBuffer(VAddr dst, VAddr src, u32 num_bytes, bool dst_gds, bool src_gds) {
@@ -3232,6 +3257,7 @@ void Rasterizer::CopyBuffer(VAddr dst, VAddr src, u32 num_bytes, bool dst_gds, b
         .size = num_bytes,
     };
     runtime.CopyBuffer(src_buffer, dst_buffer, std::span{&copy, 1});
+    buffer_cache.CloseGpuWrites();
 }
 
 u32 Rasterizer::ReadDataFromGds(u32 gds_offset) {

@@ -456,6 +456,82 @@ NOTES = {
 }
 # 1.9.8.6 is 1.9.8.5 with a new Seamless co-op engine (button icons, party HUD): the same notes.
 NOTES['1.9.8.6'] = NOTES['1.9.8.5']
+NOTES['1.9.8.7'] = (
+    None,
+    [('Fixes', [
+        'Fixed: the game closing with a lost GPU ("device lost") after 15 to 75 minutes on some PCs. A particle '
+        'effect sometimes asked the GPU for billions of work groups, and the GPU hung until Windows reset it. '
+        'Such a request is now skipped, and the log names the shader.',
+        "Fixed: a crash when the driver's shader cache was saved while the PC was short on memory. It is saved "
+        'later instead.',
+        'The launcher no longer calls a lost GPU "video memory full" when the log also shows texture memory '
+        'pressure.',
+     ]),
+     ('Performance', [
+        'Screen-space reflections cost less at 1440p and 4K: native 4K went from about 62 to 83 FPS on an '
+        'RTX 5080.',
+     ]),
+     ('Seamless co-op', [
+        'The Seamless co-op engine is the one from 1.9.8.6.',
+     ])])
+NOTES['1.9.8.8'] = (
+    None,
+    [('Smoother frame times', [
+        'Frames are shown at an even rhythm. With low latency on (the default on NVIDIA) the spread between '
+        'frames went from about 0.5 ms to about 0.1 ms on the test PC, and in the 60 FPS mode from 0.55 ms to '
+        '0.1 ms or less.',
+        'The 30, 60 and 90 FPS modes no longer keep two frames waiting: with low latency on, input lag went from '
+        'about 50 ms to about 6 ms.',
+        'The present thread runs at a higher priority and waits wake up on time more often.',
+     ]),
+     ('Linux', [
+        "FSR 4.1.2 can be chosen on Linux: it plays a set you record from AMD's SDK 2.4 DLL with tools/fsr4cap "
+        '(FSR_VERSION=4.1.2, folder fsr4_412).',
+        'Recording on RDNA 4 cards (RX 9070) now gives the right shaders, for 4.1.1 too. Thanks to the tester who '
+        'found it.',
+     ]),
+     ('Seamless co-op', [
+        'The Seamless co-op engine is the one from 1.9.8.6.',
+     ])])
+NOTES['1.9.8.9'] = (
+    None,
+    [('Fewer hitches', [
+        'Far less shader stutter after loading in: the shaders for motion vectors are now saved and loaded at '
+        'the start like the others. On the test PC: none built on the test route, and about 25 instead of '
+        '120 to 280 in a real session. The first start after the update builds the shaders once more.',
+        'Reflex no longer oversleeps: the sleep ends as soon as the GPU has finished the frame, and never lasts '
+        'more than about two frames. Sleeps of 10 to 37 ms after a hitch are gone.',
+        'Fewer short hitches when the game reads back from the GPU: on NVIDIA the data is copied on a second '
+        'queue instead of waiting for the whole GPU. About 3 times fewer of these hitches on the test PC.',
+        'Smaller load-in hitches on cards with 8 GB or more: upload memory is made at the start and kept, new '
+        'textures are uploaded ahead of the frame, and the upscaler (DLSS, FSR) is prepared on a menu frame. '
+        'The first frame in the world went from about 170 to about 50 ms on the test PC.',
+     ]),
+     ('Low-end PCs', [
+        'Cards with less than 7 GB and integrated GPUs keep the memory use they had: none of the reserves above.',
+     ]),
+     ('Seamless co-op', [
+        'The Seamless co-op engine is the one from 1.9.8.6.',
+     ])])
+NOTES['1.9.9'] = (
+    None,
+    [('Online', [
+        'Online play works with the Traditional Chinese text and with the CUSA03023 game: the game asked for an '
+        'empty server address and stopped at "cannot obtain server information". Thanks to Moodow for the fix.',
+     ]),
+     ('Controller', [
+        'With more than one controller listed (a virtual one left by DS4Windows, ViGEm or Steam next to the real '
+        'one), the game follows the controller you press buttons on instead of always reading the first one.',
+     ]),
+     ('Seamless co-op', [
+        'Seamless co-op opens on the monitor and at the window size chosen in the Display settings, like Play.',
+        'The Seamless co-op engine is the one from 1.9.8.6.',
+     ]),
+     ('Laptops', [
+        "AMD processor with an NVIDIA card: the launcher turns off AMD's switchable-graphics Vulkan layer, which "
+        'could hide the NVIDIA card ("no graphics card found").',
+     ])])
+
 
 
 class NewsPanel:

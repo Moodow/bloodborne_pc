@@ -130,6 +130,8 @@ add_host_shader(taa_sharpen.comp taa_sharpen_ldr_comp LDR_OUTPUT=1)
 add_host_shader(taa_sharpen.comp taa_sharpen_direct_comp DIRECT_HALF_INPUT=1)
 add_host_shader(taa_sharpen.comp taa_sharpen_fused_comp DIRECT_HALF_INPUT=1 LDR_OUTPUT=1 FUSED_LDR_OUTPUT=1)
 add_host_shader(buffer_multi_copy.comp buffer_multi_copy_comp)
+add_host_shader(indirect_dispatch_guard.comp indirect_dispatch_guard_comp)
+add_host_shader(test_indirect_groups.comp test_indirect_groups_comp)
 add_host_shader(depth_resample.frag depth_resample_frag)
 add_host_shader(depth_resample.frag depth_stencil_resample_frag HAS_STENCIL=1)
 add_host_shader(depth_resample.frag depth_stencil_bits_frag STENCIL_BITS=1)
@@ -600,10 +602,22 @@ set_source_files_properties(../tests/test_fsr411_sharpen.cpp PROPERTIES
 target_link_libraries(fsr411-sharpen-test PRIVATE Vulkan::Vulkan)
 add_dependencies(fsr411-sharpen-test host_shaders)
 
+# The check before indirect dispatches (vk_indirect_guard.h) on a real device, without the game.
+add_executable(indirect-guard-test EXCLUDE_FROM_ALL ../tests/test_indirect_guard.cpp)
+target_include_directories(indirect-guard-test PRIVATE shim shadps4 ${SHADER_INCLUDE})
+target_compile_options(indirect-guard-test PRIVATE -UNDEBUG -fPIC)
+target_link_libraries(indirect-guard-test PRIVATE Vulkan::Vulkan)
+add_dependencies(indirect-guard-test host_shaders)
+
 add_executable(fsr41-fused-output-test EXCLUDE_FROM_ALL ../tests/test_fsr41_fused_output.cpp)
 target_include_directories(fsr41-fused-output-test PRIVATE shim shadps4 ${SHADER_INCLUDE})
 target_compile_options(fsr41-fused-output-test PRIVATE -fPIC)
 target_link_libraries(fsr41-fused-output-test PRIVATE Vulkan::Vulkan)
+# Present pacing with low latency (bbport_present_pacing.h): plain arithmetic, no device.
+add_executable(present-pacing-test EXCLUDE_FROM_ALL ../tests/test_present_pacing.cpp)
+target_include_directories(present-pacing-test PRIVATE shim)
+target_compile_options(present-pacing-test PRIVATE -UNDEBUG)
+
 add_dependencies(fsr41-fused-output-test host_shaders)
 
 # Normalize dependency include paths for the Windows driver integration.
