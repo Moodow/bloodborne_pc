@@ -22,7 +22,12 @@ MODULES = ['test_launcher_completeness'] + sorted(p.stem for p in TESTS.glob('te
     'test_ready_checks']  # missing ones are skipped
 WINDOW = {'test_launcher_completeness.LiveTests', 'test_launcher_search_live', 'test_launcher_window'}
 # Failures that are known and tracked elsewhere: test id (start) -> why. Empty while nothing is.
-KNOWN = {}
+KNOWN = {
+    # runner 没有硬件 GPU：DXGI 只列出 Microsoft Basic Render Driver（WARP），测试的前提「系统里
+    # 另有真实显卡」不成立。有真实显卡的机器上这项照常校验，别删检查项。
+    'test_vulkan_check.ThisPcTests.test_windows_lists_its_cards':
+        'runner has no hardware GPU; DXGI lists only Microsoft Basic Render Driver',
+}
 
 
 def known(test_id):

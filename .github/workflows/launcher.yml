@@ -51,6 +51,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      # 启动器与它的测试在导入时就要 Pillow（bbport_setup / bbport_theme / bbport_pad_art），
+      # package.sh 冻结启动器时也是临时 pip install pillow，版本跟它一致不钉死。
+      - name: 安装启动器依赖（Pillow）
+        shell: bash
+        run: python -m pip install -q --disable-pip-version-check pillow
+
       - name: 启动器检查（无窗口那部分）
         shell: bash
         # GitHub 的 `shell: bash` 模板本身带 -eo pipefail，下面那行是冗余的；写出来是为了让人
